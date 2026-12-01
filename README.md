@@ -10,6 +10,11 @@ Solutions for [Advent of Code](https://adventofcode.com/) in [Rust](https://www.
 
 ---
 
+## Useful primitives
+|            Day            |  Algo  |
+| :-----------------------: | :----: |
+| [Day XX](./src/bin/XX.rs) | `TEXT` |
+
 ## Template setup
 
 This template supports all major OS (macOS, Linux, Windows).
