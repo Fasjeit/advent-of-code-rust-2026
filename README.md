@@ -7,13 +7,24 @@ Solutions for [Advent of Code](https://adventofcode.com/) in [Rust](https://www.
 <!--- advent_readme_stars table --->
 ## 2026 Results
 
-| Day | Part 1 | Part 2 |
-| :---: | :---: | :---: |
-| [Day 1](https://adventofcode.com/2026/day/1) | ⭐ | ⭐ |
-| [Day 2](https://adventofcode.com/2026/day/2) | ⭐ | ⭐ |
+|                     Day                      | Part 1 | Part 2 |
+| :------------------------------------------: | :----: | :----: |
+| [Day 1](https://adventofcode.com/2026/day/1) |   ⭐    |   ⭐    |
+| [Day 2](https://adventofcode.com/2026/day/2) |   ⭐    |   ⭐    |
 <!--- advent_readme_stars table --->
 
 <!--- benchmarking table --->
+## Benchmarks
+
+|           Day            |  Part 1   |  Part 2  |
+| :----------------------: | :-------: | :------: |
+| [Day 1](./src/bin/01.rs) | `40.7µs`  | `40.5µs` |
+| [Day 2](./src/bin/02.rs) |  `1.3µs`  | `7.1µs`  |
+| [Day 3](./src/bin/03.rs) | `583.0µs` | `23.6ms` |
+
+**Total: 24.27ms**
+<!--- benchmarking table --->
+AMD Ryzen 7 7800X3D
 
 ---
 
