@@ -29,7 +29,7 @@ macro_rules! bench {
 /// use std::str::FromStr;
 ///
 /// let input = ".#.\n.#.\n...";
-/// let mut matrix = Matrix::<MapCell>::from_string(input);
+/// let mut matrix = Matrix::<MapCell>::from_char_input(input);
 ///
 /// let mut start_index = Index {x: 0, y: 0};
 /// let mut end_index = Index {x: 2, y: 0};
