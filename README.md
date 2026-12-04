@@ -18,13 +18,14 @@ Solutions for [Advent of Code](https://adventofcode.com/) in [Rust](https://www.
 <!--- benchmarking table --->
 ## Benchmarks
 
-|           Day            |  Part 1   |  Part 2  |
-| :----------------------: | :-------: | :------: |
-| [Day 1](./src/bin/01.rs) | `40.7µs`  | `40.5µs` |
-| [Day 2](./src/bin/02.rs) |  `1.3µs`  | `7.1µs`  |
+| Day | Part 1 | Part 2 |
+| :---: | :---: | :---:  |
+| [Day 1](./src/bin/01.rs) | `40.7µs` | `40.5µs` |
+| [Day 2](./src/bin/02.rs) | `1.3µs` | `7.1µs` |
 | [Day 3](./src/bin/03.rs) | `583.0µs` | `23.6ms` |
+| [Day 4](./src/bin/04.rs) | `519.1µs` | `276.7µs` |
 
-**Total: 24.27ms**
+**Total: 25.07ms**
 <!--- benchmarking table --->
 AMD Ryzen 7 7800X3D
 

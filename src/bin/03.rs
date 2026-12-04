@@ -57,7 +57,7 @@ fn detect_square_for_index(index: Index, map: &Matrix<MapCell>) -> u64 {
 fn detect_rotating_square_for_index(index: Index, map: &Matrix<MapCell>) -> u64 {
     // Check trees as square corners with increasing size and rots
 
-    // maximum possible rough estimation
+    // maximum possible square still fit in the map in current index
     let max_len = min(map.size.x, map.size.y) - max(index.x, index.y);
     let mut result = 0;
     // possible rotations are size of len-1
