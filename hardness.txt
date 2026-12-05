@@ -1,7 +1,8 @@
 1 - 1
 2 - 1
 3 - 3
-4 - 3
+4 - 3 (probably 2, but spend some time on algo design)
+5 - 3
 
 
 1 - just code it
