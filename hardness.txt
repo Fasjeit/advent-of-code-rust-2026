@@ -3,6 +3,7 @@
 3 - 3
 4 - 3 (probably 2, but spend some time on algo design)
 5 - 3
+6 - 4 (just uffff, take a ton of time to implement a simple algo)
 
 
 1 - just code it
