@@ -8,6 +8,21 @@ use advent_of_code::advent_stdlib::{Direction, Index, Matrix, Size};
 advent_of_code::solution!(6);
 
 pub fn part_one(input: &str) -> Option<u64> {
+    // General idea
+    // Create a map.
+    // Find a corner (only 2 connections).
+    // Fill the first line of the map (going right) until we find a next corner (only 2 connections).
+    // - delete the current nod's connections, mark all nods next to the current as priority nodes.
+    // - go to the next node
+    // When in corner - go down and change direction
+    // - next node should be selected from the priority nodes, as we have no other way to distinguish
+    // between the real edge and the existing row edge (with trimmed connections)
+    // x--x--x--x
+    // |  |  |  |
+    // o--o--p--c <- when in current node - left node with priority will be used, not ?
+    // |  |  |  |
+    // o--o--o--?
+
     let mut connection_table = build_connection_table(input);
     let map = build_map(&mut connection_table, 1_000);
     //map.print();
@@ -20,6 +35,10 @@ pub fn part_one(input: &str) -> Option<u64> {
 }
 
 pub fn part_two(input: &str) -> Option<String> {
+    // From target coordinates get two vectors 12 and 23
+    // Rotate the map until map's vector and the target vectors are the same
+    // Calculate and apply the linear shift.
+
     let result = solve_part_2(
         input,
         HashMap::from([(1, (47, 30)), (2, (29, 59)), (3, (56, 35))]),
@@ -35,8 +54,6 @@ fn solve_part_2(
     requested_coordinates: HashMap<u64, (u64, u64)>,
     requested_id: u64,
 ) -> (u64, u64) {
-    //let requested_coordinates = HashMap::from([(1, (11, 20)), (2, (10, 22)), (3, (12, 20))]);
-    //let requested_coordinates = HashMap::from([(1, (11, 20)), (2, (10, 22)), (3, (12, 20))]);
     // Create 2 vectors for coordinates (y,x)
     // 1-2
     // 2-3
