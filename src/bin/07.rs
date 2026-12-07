@@ -1,0 +1,138 @@
+use std::collections::HashMap;
+
+advent_of_code::solution!(7);
+
+pub fn part_one(input: &str) -> Option<String> {
+    let mut instruction_map: HashMap<String, Instruction> = HashMap::new();
+
+    input.trim_end().lines().for_each(|l| {
+        add_to_instruction_map(l, &mut instruction_map);
+    });
+
+    let mut found_locations: HashMap<String, (i64, i64)> = HashMap::new();
+
+    let target = "SHOVEL".to_string();
+    let result = find_location(&target, &instruction_map, &mut found_locations);
+
+    Some(format!("{},{}", result.0, result.1))
+}
+
+pub fn part_two(input: &str) -> Option<String> {
+    let mut instruction_map: HashMap<String, Instruction> = HashMap::new();
+
+    input.trim_end().lines().for_each(|l| {
+        add_to_instruction_map(l, &mut instruction_map);
+    });
+
+    let mut found_locations: HashMap<String, (i64, i64)> = HashMap::new();
+
+    let target = "X".to_string();
+    let result = find_location(&target, &instruction_map, &mut found_locations);
+
+    Some(format!("{},{}", result.0, result.1))
+}
+
+fn find_location(
+    item: &str,
+    instruction_map: &HashMap<String, Instruction>,
+    found: &mut HashMap<String, (i64, i64)>,
+) -> (i64, i64) {
+    if found.contains_key(item) {
+        return found[item];
+    }
+    //println!("Processing {item}");
+    //dbg!(&instruction_map);
+    if !instruction_map.contains_key(item) {
+        panic!("NO KEY for [{item}]!!!")
+    }
+    let found_location = match &instruction_map[item] {
+        Instruction::IsAt((y, x)) => (*y, *x),
+        Instruction::IsFrom(((dy, dx), target)) => {
+            let (target_y, target_x) = find_location(target, instruction_map, found);
+            (target_y + *dy, target_x + *dx)
+        }
+        Instruction::IsBetween((target_1, target_2)) => {
+            let (target_1_y, target_1_x) = find_location(target_1, instruction_map, found);
+            let (target_2_y, target_2_x) = find_location(target_2, instruction_map, found);
+
+            let y = (target_1_y + target_2_y) / 2;
+            let x = (target_1_x + target_2_x) / 2;
+
+            (y, x)
+        }
+    };
+    found.insert(item.to_string(), found_location);
+    found_location
+}
+
+#[derive(Debug)]
+enum Instruction {
+    IsAt((i64, i64)),
+    IsFrom(((i64, i64), String)),
+    IsBetween((String, String)),
+}
+
+fn add_to_instruction_map(s: &str, map: &mut HashMap<String, Instruction>) {
+    if s.contains("is at") {
+        let split: Vec<&str> = s.split(" is at ").collect();
+        let name = split[0];
+        let pos_str = split[1];
+        let pos_split: Vec<&str> = pos_str.split(",").collect();
+        let y: i64 = pos_split[0].parse().expect("Expected int pos");
+        let x: i64 = pos_split[1].parse().expect("Expected int pos");
+
+        map.insert(name.to_string(), Instruction::IsAt((y, x)));
+    } else if s.contains("from") {
+        let split: Vec<&str> = s.split(" is ").collect();
+        let name = split[0];
+        let pos_target_split: Vec<&str> = split[1].split(" from ").collect();
+        let pos_str = pos_target_split[0];
+        let pos_split: Vec<&str> = pos_str.split(",").collect();
+        let y: i64 = pos_split[0].parse().expect("Expected int pos");
+        let x: i64 = pos_split[1].parse().expect("Expected int pos");
+        let target = pos_target_split[1];
+
+        map.insert(
+            name.to_string(),
+            Instruction::IsFrom(((y, x), target.to_string())),
+        );
+    } else if s.contains("is between") {
+        let split: Vec<&str> = s.split(" is between ").collect();
+        let name = split[0];
+        let targets_split: Vec<&str> = split[1].split(" and ").collect();
+        let target_1 = targets_split[0];
+        let target_2 = targets_split[1];
+
+        map.insert(
+            name.to_string(),
+            Instruction::IsBetween((target_1.to_string(), target_2.to_string())),
+        );
+    } else {
+        panic!("Cannot parse instruction!")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_part_one() {
+        let result = part_one(&advent_of_code::template::read_file_input(
+            "examples",
+            DAY,
+            "example_1.txt",
+        ));
+        assert_eq!(result, Some("10185,13797".to_string()));
+    }
+
+    #[test]
+    fn test_part_two() {
+        let result = part_two(&advent_of_code::template::read_file_input(
+            "examples",
+            DAY,
+            "example_1.txt",
+        ));
+        assert_eq!(result, None);
+    }
+}
