@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 advent_of_code::solution!(7);
 
@@ -18,18 +18,104 @@ pub fn part_one(input: &str) -> Option<String> {
 }
 
 pub fn part_two(input: &str) -> Option<String> {
-    let mut instruction_map: HashMap<String, Instruction> = HashMap::new();
+    // 1. New instruction: twice-as-long (x)
+    // C between A and B <=> Ax BC <=> Bx AC
+    // A...C...B
+    // 2. One key can have multiple instructions
+    // 3. When processing instruction A is (y,x) from B also add instruction B is (-y,-x) from A
+    // 4. When processing instruction C between A and B also add 2 twice-as-long instructions
+
+    let mut instruction_map: HashMap<String, Vec<Instruction>> = HashMap::new();
 
     input.trim_end().lines().for_each(|l| {
-        add_to_instruction_map(l, &mut instruction_map);
+        add_to_instruction_map_2(l, &mut instruction_map);
     });
 
     let mut found_locations: HashMap<String, (i64, i64)> = HashMap::new();
+    let mut visited: HashSet<String> = HashSet::new();
 
     let target = "X".to_string();
-    let result = find_location(&target, &instruction_map, &mut found_locations);
+    let result = find_location_2(
+        &target,
+        &instruction_map,
+        &mut found_locations,
+        &mut visited,
+    )
+    .unwrap();
 
     Some(format!("{},{}", result.0, result.1))
+}
+
+fn find_location_2(
+    item: &str,
+    instruction_map: &HashMap<String, Vec<Instruction>>,
+    found: &mut HashMap<String, (i64, i64)>,
+    visited: &mut HashSet<String>,
+) -> Option<(i64, i64)> {
+    if found.contains_key(item) {
+        return Some(found[item]);
+    }
+    //println!("Processing {item}");
+    //dbg!(&instruction_map);
+    if !instruction_map.contains_key(item) {
+        return None;
+    }
+
+    if !visited.insert(item.to_string()) {
+        // recursion path
+        // to detect and break cycles
+        // A -> B, B -> A
+        return None;
+    }
+
+    for instruction in &instruction_map[item] {
+        let found_location = match instruction {
+            Instruction::IsAt((y, x)) => Some((*y, *x)),
+            Instruction::IsFrom(((dy, dx), target)) => {
+                if let Some((target_y, target_x)) =
+                    find_location_2(target, instruction_map, found, visited)
+                {
+                    Some((target_y + *dy, target_x + *dx))
+                } else {
+                    None
+                }
+            }
+            Instruction::IsBetween((target_1, target_2)) => {
+                if let (Some((target_1_y, target_1_x)), Some((target_2_y, target_2_x))) = (
+                    find_location_2(target_1, instruction_map, found, visited),
+                    find_location_2(target_2, instruction_map, found, visited),
+                ) {
+                    let y = (target_1_y + target_2_y) / 2;
+                    let x = (target_1_x + target_2_x) / 2;
+
+                    Some((y, x))
+                } else {
+                    None
+                }
+            }
+            Instruction::IsTwiceAsLong((target_1, target_2)) => {
+                if let (Some((target_1_y, target_1_x)), Some((target_2_y, target_2_x))) = (
+                    find_location_2(target_1, instruction_map, found, visited),
+                    find_location_2(target_2, instruction_map, found, visited),
+                ) {
+                    let y = 2 * target_2_y - target_1_y;
+                    let x = 2 * target_2_x - target_1_x;
+
+                    Some((y, x))
+                } else {
+                    None
+                }
+            }
+        };
+        if let Some(l) = found_location {
+            found.insert(item.to_string(), l);
+            visited.remove(item);
+            return found_location;
+        }
+    }
+
+    visited.remove(item);
+    None
 }
 
 fn find_location(
@@ -60,16 +146,82 @@ fn find_location(
 
             (y, x)
         }
+        Instruction::IsTwiceAsLong(_) => panic!("Unsupported in part 1"),
     };
     found.insert(item.to_string(), found_location);
     found_location
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 enum Instruction {
     IsAt((i64, i64)),
     IsFrom(((i64, i64), String)),
     IsBetween((String, String)),
+    IsTwiceAsLong((String, String)), //part 2 only
+}
+
+fn add_to_instruction_map_2(s: &str, map: &mut HashMap<String, Vec<Instruction>>) {
+    if s.contains("is at") {
+        let split: Vec<&str> = s.split(" is at ").collect();
+        let name = split[0];
+        let pos_str = split[1];
+        let pos_split: Vec<&str> = pos_str.split(",").collect();
+        let y: i64 = pos_split[0].parse().expect("Expected int pos");
+        let x: i64 = pos_split[1].parse().expect("Expected int pos");
+
+        let instructions = vec![Instruction::IsAt((y, x))];
+
+        map.entry(name.to_string())
+            .and_modify(|e| instructions.iter().for_each(|i| e.push(i.clone())))
+            .or_insert(instructions);
+    } else if s.contains("from") {
+        let split: Vec<&str> = s.split(" is ").collect();
+        let name = split[0];
+        let pos_target_split: Vec<&str> = split[1].split(" from ").collect();
+        let pos_str = pos_target_split[0];
+        let pos_split: Vec<&str> = pos_str.split(",").collect();
+        let y: i64 = pos_split[0].parse().expect("Expected int pos");
+        let x: i64 = pos_split[1].parse().expect("Expected int pos");
+        let target = pos_target_split[1];
+
+        let instruction = Instruction::IsFrom(((y, x), target.to_string()));
+
+        map.entry(name.to_string())
+            .and_modify(|e| e.push(instruction.clone()))
+            .or_insert(vec![instruction]);
+
+        let instruction_rev = Instruction::IsFrom(((-y, -x), name.to_string()));
+
+        map.entry(target.to_string())
+            .and_modify(|e| e.push(instruction_rev.clone()))
+            .or_insert(vec![instruction_rev]);
+    } else if s.contains("is between") {
+        let split: Vec<&str> = s.split(" is between ").collect();
+        let name = split[0];
+        let targets_split: Vec<&str> = split[1].split(" and ").collect();
+        let target_a = targets_split[0];
+        let target_b = targets_split[1];
+
+        let instruction = Instruction::IsBetween((target_a.to_string(), target_b.to_string()));
+
+        map.entry(name.to_string())
+            .and_modify(|e| e.push(instruction.clone()))
+            .or_insert(vec![instruction]);
+
+        let instruction_rev_a =
+            Instruction::IsTwiceAsLong((target_b.to_string(), name.to_string()));
+        map.entry(target_a.to_string())
+            .and_modify(|e| e.push(instruction_rev_a.clone()))
+            .or_insert(vec![instruction_rev_a]);
+
+        let instruction_rev_b =
+            Instruction::IsTwiceAsLong((target_a.to_string(), name.to_string()));
+        map.entry(target_b.to_string())
+            .and_modify(|e| e.push(instruction_rev_b.clone()))
+            .or_insert(vec![instruction_rev_b]);
+    } else {
+        panic!("Cannot parse instruction!")
+    };
 }
 
 fn add_to_instruction_map(s: &str, map: &mut HashMap<String, Instruction>) {
@@ -131,7 +283,7 @@ mod tests {
         let result = part_two(&advent_of_code::template::read_file_input(
             "examples",
             DAY,
-            "example_1.txt",
+            "example_2.txt",
         ));
         assert_eq!(result, None);
     }

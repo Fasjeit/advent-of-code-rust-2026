@@ -1,0 +1,5 @@
+AA is at 0,0
+TT is at 1,1
+TT is between AA and BB
+TT is -10,-10 from ZZ
+X is +1,+1 from ZZ
