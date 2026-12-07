@@ -1,0 +1,160 @@
+fn add_to_instruction_map_2(s: &str, map: &mut HashMap<String, Vec<Instruction>>) {
+    if s.contains("is at") {
+        let split: Vec<&str> = s.split(" is at ").collect();
+        let name = split[0];
+        let pos_str = split[1];
+        let pos_split: Vec<&str> = pos_str.split(",").collect();
+        let y: i64 = pos_split[0].parse().expect("Expected int pos");
+        let x: i64 = pos_split[1].parse().expect("Expected int pos");
+
+        let instructions = vec![Instruction::IsAt((y, x))];
+
+        map.entry(name.to_string())
+            .and_modify(|e| instructions.iter().for_each(|i| e.push(i.clone())))
+            .or_insert(instructions);
+    } else if s.contains("from") {
+        let split: Vec<&str> = s.split(" is ").collect();
+        let name = split[0];
+        let pos_target_split: Vec<&str> = split[1].split(" from ").collect();
+        let pos_str = pos_target_split[0];
+        let pos_split: Vec<&str> = pos_str.split(",").collect();
+        let y: i64 = pos_split[0].parse().expect("Expected int pos");
+        let x: i64 = pos_split[1].parse().expect("Expected int pos");
+        let target = pos_target_split[1];
+        
+        let instruction = Instruction::IsFrom(((y, x), target.to_string()));
+
+        map.entry(name.to_string())
+            .and_modify(|e| e.push(instruction.clone()))
+            .or_insert(vec![instruction]);
+
+        let instruction_rev = Instruction::IsFrom(((-y, -x), name.to_string()));
+
+        map.entry(target.to_string())
+            .and_modify(|e| e.push(instruction_rev.clone()))
+            .or_insert(vec![instruction_rev]);
+    } else if s.contains("is between") {
+        let split: Vec<&str> = s.split(" is between ").collect();
+        let name = split[0];
+        let targets_split: Vec<&str> = split[1].split(" and ").collect();
+        let target_a = targets_split[0];
+        let target_b = targets_split[1];
+        
+        let instruction = Instruction::IsBetween((target_a.to_string(), target_b.to_string()));
+
+        map.entry(name.to_string())
+            .and_modify(|e| e.push(instruction.clone()))
+            .or_insert(vec![instruction]);
+
+        let instruction_rev_a =
+            Instruction::IsTwiceAsLong((target_b.to_string(), name.to_string()));
+        map.entry(target_a.to_string())
+            .and_modify(|e| e.push(instruction_rev_a.clone()))
+            .or_insert(vec![instruction_rev_a]);
+
+        let instruction_rev_b =
+            Instruction::IsTwiceAsLong((target_a.to_string(), name.to_string()));
+        map.entry(target_b.to_string())
+            .and_modify(|e| e.push(instruction_rev_b.clone()))
+            .or_insert(vec![instruction_rev_b]);
+    } else {
+        panic!("Cannot parse instruction!")
+    };
+}
+
+fn try_resolve(
+    item: &str,
+    instruction_map: &HashMap<String, Vec<Instruction>>,
+    found: &HashMap<String, (i64, i64)>,
+) -> Option<(i64, i64)> {
+    for instruction in instruction_map.get(item)? {
+        let pos = match instruction {
+            Instruction::IsAt(p) => Some(*p),
+            Instruction::IsFrom(((dy, dx), target)) => {
+                found.get(target).map(|(ty, tx)| (ty + dy, tx + dx))
+            }
+            Instruction::IsBetween((t1, t2)) => {
+                if let (Some((y1, x1)), Some((y2, x2))) = (found.get(t1), found.get(t2)) {
+                    Some(((y1 + y2) / 2, (x1 + x2) / 2))
+                } else {
+                    None
+                }
+            }
+            Instruction::IsTwiceAsLong((t1, t2)) => {
+                // Assumes t1 = endpoint, t2 = midpoint (matching your add_to_instruction_map_2)
+                if let (Some((y1, x1)), Some((y2, x2))) = (found.get(t1), found.get(t2)) {
+                    Some((2 * y2 - y1, 2 * x2 - x1))
+                } else {
+                    None
+                }
+            }
+        };
+        if pos.is_some() {
+            return pos;
+        }
+    }
+    None
+}
+
+pub fn part_two(input: &str) -> Option<String> {
+    let mut instruction_map: HashMap<String, Vec<Instruction>> = HashMap::new();
+    let mut found: HashMap<String, (i64, i64)> = HashMap::new();
+    let mut queue: VecDeque<String> = VecDeque::new();
+
+    // 1. Parse instructions and seed the queue with immediately known locations
+    for line in input.trim_end().lines() {
+        add_to_instruction_map_2(line, &mut instruction_map);
+    }
+
+    for (name, instructions) in &instruction_map {
+        for inst in instructions {
+            if let Instruction::IsAt(pos) = inst {
+                if found.insert(name.clone(), *pos).is_none() {
+                    queue.push_back(name.clone());
+                }
+            }
+        }
+    }
+
+    // 2. Build a reverse dependency index: target -> list of items that depend on it
+    let mut dependents: HashMap<String, Vec<String>> = HashMap::new();
+    for (name, instructions) in &instruction_map {
+        for inst in instructions {
+            match inst {
+                Instruction::IsAt(_) => {}
+                Instruction::IsFrom((_, target)) => {
+                    dependents
+                        .entry(target.clone())
+                        .or_default()
+                        .push(name.clone());
+                }
+                Instruction::IsBetween((t1, t2)) | Instruction::IsTwiceAsLong((t1, t2)) => {
+                    dependents.entry(t1.clone()).or_default().push(name.clone());
+                    dependents.entry(t2.clone()).or_default().push(name.clone());
+                }
+            }
+        }
+    }
+
+    // 3. Propagate known coordinates until "X" is found
+    while let Some(known_item) = queue.pop_front() {
+        if known_item == "X" {
+            let (y, x) = found["X"];
+            return Some(format!("{y},{x}"));
+        }
+
+        if let Some(deps) = dependents.get(&known_item) {
+            for candidate in deps {
+                if found.contains_key(candidate) {
+                    continue;
+                }
+                if let Some(pos) = try_resolve(candidate, &instruction_map, &found) {
+                    found.insert(candidate.clone(), pos);
+                    queue.push_back(candidate.clone());
+                }
+            }
+        }
+    }
+
+    None
+}
