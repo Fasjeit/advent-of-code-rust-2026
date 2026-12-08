@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 advent_of_code::solution!(7);
 
@@ -48,6 +48,7 @@ pub fn part_two(input: &str) -> Option<String> {
     };
 
     // Store equations as (row_coefficients, rhs_y, rhs_x)
+    #[allow(clippy::type_complexity)]
     let mut raw_eqs: Vec<(Vec<(usize, f64)>, f64, f64)> = Vec::new();
 
     for line in input.trim_end().lines() {

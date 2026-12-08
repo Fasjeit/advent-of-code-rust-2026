@@ -79,9 +79,10 @@ fn get_initial_pos_fast(mut pos: u64, seed_len: u64) -> u64 {
 
 fn get_iteration_for_position_fast(pos: u64, seed_len: u64) -> u64 {
     // Iteration for k ≥ 1 starts at seed_len + k(k-1)/2)
+    // So seed_len +  k(k-1)/2) <= pos
     // We can solve the quadratic equation for k here.
-    // k^2 - k  - 2*seed_len = 0;
-    // k = 1 + sqrt[ 1 + (4 * 1 * 2 * seed_len) ] / 2
+    // k^2 - k  - 2*(pos - seed_len) = 0;
+    // k = 1 + sqrt[ 1 + (4 * 1 * 2 * (pos - seed_len)) ] / 2
 
     if pos < seed_len {
         return 0;
