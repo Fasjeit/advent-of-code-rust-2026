@@ -5,6 +5,7 @@
 5 - 3
 6 - 4 (just uffff, take a ton of time to implement a simple algo)
 7 - 5 (linear algebra :(( )
+8 - 3 (lantern fish / plutonian pebbles)
 
 
 1 - just code it
