@@ -361,6 +361,27 @@ impl<T> Matrix<T> {
     pub fn has_index(&self, index: &Index) -> bool {
         self.size.x > index.x && self.size.y > index.y
     }
+
+    #[allow(dead_code)]
+    pub fn enumerate_indexes(&self, y_first: bool) -> Vec<Index> {
+        let mut result = Vec::new();
+
+        if y_first {
+            for y in 0..self.size.y {
+                for x in 0..self.size.x {
+                    result.push(Index { x, y });
+                }
+            }
+        } else {
+            for x in 0..self.size.x {
+                for y in 0..self.size.y {
+                    result.push(Index { x, y });
+                }
+            }
+        }
+
+        result
+    }
 }
 
 impl<T: From<char>> Matrix<T> {
