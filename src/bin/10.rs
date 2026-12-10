@@ -22,67 +22,24 @@ pub fn part_two(input: &str) -> Option<u64> {
 }
 
 fn find_cost_for_map(input: &str) -> Option<u64> {
-    // For all robots find a robot to closest shelter and its path
-    // follow the path backwards for blocking at the COST iteration
-    // redo step 1 until no more robots.
+    // It turns out there is no robot blocking here :(
+    // So the code is much simple then initial one
 
-    let mut map = Matrix::<MapCell>::from_char_input(input.trim_end());
-    let mut robots_starting_pos: Vec<Index> = Vec::new();
-    for index in map.enumerate_indexes(false) {
-        if map[index].robot {
-            robots_starting_pos.push(index);
-        }
-    }
-
+    let map = Matrix::<MapCell>::from_char_input(input.trim_end());
     let mut total_cost = 0;
 
-    while !robots_starting_pos.is_empty() {
-        // End shelter pos - cost - path
-        let mut best_run: Option<(usize, u64, Vec<(u64, Index)>)> = None;
-
-        // Find the robot with the shortest path to its closest shelter
-        for (vec_idx, &robot_pos) in robots_starting_pos.iter().enumerate() {
-            if let Some((cost, path)) = find_closest_shelter(&map, robot_pos) {
-                if let Some((_, best_cost, _)) = &best_run {
-                    if cost < *best_cost {
-                        best_run = Some((vec_idx, cost, path));
-                    }
-                } else {
-                    // don't have any
-                    best_run = Some((vec_idx, cost, path));
-                }
-            }
-        }
-
-        match best_run {
-            Some((vec_idx, cost, path)) => {
-                total_cost += cost;
-
-                // Follow the path backwards and block cells at their respective timestamps
-                for (time, pos) in path.into_iter().rev() {
-                    map[pos].blocked_at.insert(time);
-                }
-
-                let start_pos = robots_starting_pos.remove(vec_idx);
-                //map[start_pos].robot = false;
-            }
-            None => {
-                // Some robots cannot reach any shelter.
-                return None;
-            }
+    for index in map.enumerate_indexes(false) {
+        if map[index].robot {
+            let cost = find_closest_shelter(&map, index)?;
+            total_cost += cost;
         }
     }
-
-    //map.print_tabbed();
 
     Some(total_cost)
 }
 
-fn find_closest_shelter(
-    matrix: &Matrix<MapCell>,
-    start_position: Index,
-) -> Option<(u64, Vec<(u64, Index)>)> {
-    // Returns cost - path
+fn find_closest_shelter(matrix: &Matrix<MapCell>, start_position: Index) -> Option<u64> {
+    // Returns cost BFS style
     // The path is indexes and costs for a path all along
     // Cost is also the time the cell is blocked by this robot
     let mut safe_counter = 1_000_000;
@@ -104,21 +61,12 @@ fn find_closest_shelter(
 
         // stop as soon as we reach the first shelter
         if matrix[index].shelter {
-            // Rebuild the path to it
-            let mut path = vec![(cost, index)];
-            let mut cur = (cost, index);
-            while let Some(&prev) = came_from.get(&cur) {
-                path.push(prev);
-                cur = prev;
-            }
-            path.reverse();
-            return Some((cost, path));
+            return Some(cost);
         }
 
         let next_cost = cost + 1;
 
-        // generate possible next positions including waiting in place
-        let mut next_positions = vec![index];
+        let mut next_positions = vec![];
         for dir in [
             Direction::Up,
             Direction::Down,
@@ -130,8 +78,14 @@ fn find_closest_shelter(
             }
         }
 
-        for next_index in next_positions {
-            if !matrix[next_index].has_wall(next_cost) // not blocked
+        for dir in [
+            Direction::Up,
+            Direction::Down,
+            Direction::Left,
+            Direction::Right,
+        ] {
+            if let Some(next_index) = index.navigate_to(matrix, &dir)
+             && !matrix[next_index].has_wall()
                 && !came_from.contains_key(&(next_cost, next_index)) // not the direction we came from
                 && (next_cost, next_index) != (0, start_position)
             {
@@ -149,7 +103,6 @@ pub struct MapCell {
     pub has_crystal: bool,
     pub robot: bool,
     pub shelter: bool,
-    pub blocked_at: BTreeSet<u64>, // BTreeSet for sorted display only
 }
 
 impl MapCell {
@@ -158,7 +111,6 @@ impl MapCell {
             has_crystal,
             robot: false,
             shelter: false,
-            blocked_at: BTreeSet::new(),
         }
     }
 
@@ -167,7 +119,6 @@ impl MapCell {
             has_crystal: false,
             robot: true,
             shelter: false,
-            blocked_at: BTreeSet::from([0]),
         }
     }
 
@@ -176,12 +127,11 @@ impl MapCell {
             has_crystal: false,
             robot: false,
             shelter: true,
-            blocked_at: BTreeSet::new(),
         }
     }
 
-    pub fn has_wall(&self, time: u64) -> bool {
-        self.has_crystal || self.blocked_at.contains(&time)
+    pub fn has_wall(&self) -> bool {
+        self.has_crystal
     }
 }
 
@@ -206,16 +156,6 @@ impl Display for MapCell {
             ch = 'S'
         } else if self.robot {
             ch = '@'
-        } else if !self.blocked_at.is_empty() {
-            ch = self
-                .blocked_at
-                .iter()
-                .peekable()
-                .peek()
-                .unwrap()
-                .to_string()
-                .chars()
-                .collect::<Vec<char>>()[0]
         }
         write!(f, "{}", ch)
     }
