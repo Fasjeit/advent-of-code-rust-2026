@@ -317,12 +317,32 @@ mod tests {
     }
 
     #[test]
-    fn test_part_two() {
+    fn test_part_two_1() {
         let result = part_two(&advent_of_code::template::read_file_input(
             "examples",
             DAY,
             "example_1.txt",
         ));
-        assert_eq!(result, None);
+        assert_eq!(result, Some(21));
+    }
+
+    #[test]
+    fn test_part_two_2() {
+        let result = part_two(&advent_of_code::template::read_file_input(
+            "examples",
+            DAY,
+            "example_2.txt",
+        ));
+        assert_eq!(result, Some(16));
+    }
+
+    #[test]
+    fn test_part_two_3() {
+        let result = part_two(&advent_of_code::template::read_file_input(
+            "examples",
+            DAY,
+            "example_3.txt",
+        ));
+        assert_eq!(result, Some(34));
     }
 }
