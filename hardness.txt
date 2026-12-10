@@ -6,7 +6,8 @@
 6 - 4 (just uffff, take a ton of time to implement a simple algo)
 7 - 5 (linear algebra :(( )
 8 - 3 (lantern fish / plutonian pebbles)
-9 - 5 (probably 4.5 but looked too hard at others code...)
+9 - 5 (probably 4.5 but I've looked too hard at others code...)
+10 - 4.5 (A*, new algo) 
 
 
 1 - just code it

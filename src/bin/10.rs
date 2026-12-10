@@ -1,6 +1,6 @@
 use std::{
     cmp::Reverse,
-    collections::{BTreeSet, BinaryHeap, HashMap, HashSet},
+    collections::{BinaryHeap, HashMap, VecDeque},
     fmt::Display,
 };
 
@@ -18,6 +18,117 @@ pub fn part_one(input: &str) -> Option<u64> {
 }
 
 pub fn part_two(input: &str) -> Option<u64> {
+    let mut result = 1;
+    for block in input.trim().split("\n\n") {
+        result *= solve_broadcast_astar(block).unwrap();
+    }
+
+    Some(result)
+}
+
+fn solve_broadcast_astar(input: &str) -> Option<u64> {
+    let map = Matrix::<MapCell>::from_char_input(input.trim_end());
+
+    // Pre-compute all shortest path (to nearest shelter) cost for all cells
+    let mut dist_to_shelter_pre_compute = HashMap::new();
+    let mut bfs_to_visit = VecDeque::new();
+
+    for index in map.enumerate_indexes(false) {
+        if map[index].shelter {
+            dist_to_shelter_pre_compute.insert(index, 0u64);
+            bfs_to_visit.push_back(index);
+        }
+    }
+
+    while let Some(cur) = bfs_to_visit.pop_front() {
+        let next_d = dist_to_shelter_pre_compute[&cur] + 1;
+        for dir in [
+            Direction::Up,
+            Direction::Down,
+            Direction::Left,
+            Direction::Right,
+        ] {
+            if let Some(next) = cur.navigate_to(&map, &dir)
+                && !map[next].has_wall()
+                && !dist_to_shelter_pre_compute.contains_key(&next)
+            {
+                dist_to_shelter_pre_compute.insert(next, next_d);
+                bfs_to_visit.push_back(next);
+            }
+        }
+    }
+
+    let initial_robots: Vec<Index> = map
+        .enumerate_indexes(false)
+        .into_iter()
+        .filter(|&idx| map[idx].robot)
+        .collect();
+
+    // A* heuristic: we need at least as many steps as the farthest robot needs
+    // heuristic robot_pos -> cost for the farthest robot:
+    let heuristic = |robots_pos: &[Index]| -> Option<u64> {
+        robots_pos
+            .iter()
+            .map(|pos| dist_to_shelter_pre_compute.get(pos).copied())
+            .max()
+            .flatten()
+    };
+
+    let initial_heuristic = heuristic(&initial_robots)?;
+
+    // Discovered, but not visited set
+    // heuristic - cost - robots_pos
+    let mut to_visit_set = BinaryHeap::new();
+
+    // Best discovered cost fot position
+    let mut best_costs: HashMap<Vec<Index>, u64> = HashMap::new();
+
+    best_costs.insert(initial_robots.clone(), 0);
+    to_visit_set.push(Reverse((initial_heuristic, 0u64, initial_robots)));
+
+    // A*
+    while let Some(Reverse((_f, cost, robots))) = to_visit_set.pop() {
+        // All robots in shelters?
+        if robots.iter().all(|&pos| map[pos].shelter) {
+            return Some(cost);
+        }
+
+        if best_costs
+            .get(&robots)
+            .is_some_and(|&prev_cost| cost > prev_cost)
+        {
+            continue;
+        }
+
+        let next_cost = cost + 1;
+
+        for dir in [
+            Direction::Up,
+            Direction::Down,
+            Direction::Left,
+            Direction::Right,
+        ] {
+            // Move each robot independently (as all are isolated)
+            let next_robots: Vec<Index> = robots
+                .iter()
+                .map(|&pos| match pos.navigate_to(&map, &dir) {
+                    Some(next) if !map[next].has_wall() => next,
+                    _ => pos,
+                })
+                .collect();
+
+            if let Some(heuristic) = heuristic(&next_robots)
+                && best_costs
+                    .get(&next_robots)
+                    .is_none_or(|&prev_cost| next_cost < prev_cost)
+            {
+                // Insert will override if needed
+                best_costs.insert(next_robots.clone(), next_cost);
+                to_visit_set.push(Reverse((next_cost + heuristic, next_cost, next_robots)));
+            }
+        }
+    }
+
     None
 }
 
