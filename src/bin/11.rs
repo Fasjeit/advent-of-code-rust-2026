@@ -14,7 +14,10 @@ pub fn part_one(input: &str) -> Option<u64> {
 
 pub fn part_two(input: &str) -> Option<u64> {
     // Main idea from https://github.com/michel-kraemer/adventofcode-rust/blob/main/2026/day11/src/main.rs
-
+    // looks line superposition collapse-unwinding.
+    // At each instruction we keep the list of ranges, that all produce desired input at this stage
+    // and propagate it further. To prevent exp state blowup - just merge intervals.
+    // So...
     // 1. Start at the end of the program with the target range `[2026..=2026]`.
     // 2. Step backward through each instruction, splitting active ranges into two branches:
     //    - True: invert the arithmetic action (shift or reflect) and intersect with the `if` guard.
@@ -113,7 +116,7 @@ impl Restriction {
         // As we are in true branch - if there is some condition - we should meet it
         // working with ints, so '>= a' is just '> a+1'
         if let Some((cmp, val)) = &op.condition {
-            let cond_range = match cmp {
+            let cond_restrictions = match cmp {
                 Cmp::Less => Restriction {
                     // acc < val
                     min_inc: i64::MIN,
@@ -125,7 +128,7 @@ impl Restriction {
                     max_inc: i64::MAX,
                 },
             };
-            true_branch_restrictions = true_branch_restrictions.intersect(cond_range);
+            true_branch_restrictions = true_branch_restrictions.intersect(cond_restrictions);
         }
 
         if !true_branch_restrictions.is_empty() {
@@ -135,7 +138,7 @@ impl Restriction {
 
         // False branch - instruction condition DO NOT met
         if let Some((cmp, val)) = &op.condition {
-            let inv_cond_range = match cmp {
+            let inv_cond_restriction = match cmp {
                 Cmp::Less => Restriction {
                     // acc < val -> acc >= val
                     min_inc: *val,
@@ -147,7 +150,7 @@ impl Restriction {
                     max_inc: *val,
                 },
             };
-            let false_branch_restrictions = self.intersect(inv_cond_range);
+            let false_branch_restrictions = self.intersect(inv_cond_restriction);
             if !false_branch_restrictions.is_empty() {
                 next_restrictions.push(false_branch_restrictions);
             }
@@ -203,6 +206,8 @@ impl FromStr for Operation {
     type Err = String;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
+        // I am just too tired to write my own...
+        // seems ok (for llm)
         let s = s.trim();
 
         let (action_part, cond_part) = match s.split_once(" if ") {
