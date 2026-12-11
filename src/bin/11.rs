@@ -1,7 +1,4 @@
-use std::{
-    collections::{HashSet, VecDeque, btree_map::Values},
-    str::FromStr,
-};
+use std::str::FromStr;
 
 advent_of_code::solution!(11);
 
@@ -16,62 +13,84 @@ pub fn part_one(input: &str) -> Option<u64> {
 }
 
 pub fn part_two(input: &str) -> Option<u64> {
+    // Main idea from https://github.com/michel-kraemer/adventofcode-rust/blob/main/2026/day11/src/main.rs
+
+    // 1. Start at the end of the program with the target range `[2026..=2026]`.
+    // 2. Step backward through each instruction, splitting active ranges into two branches:
+    //    - True: invert the arithmetic action (shift or reflect) and intersect with the `if` guard.
+    //    - False: keep the range unchanged and intersect with the negated `if` guard.
+    // 3. Sort and merge overlapping/adjacent intervals after each step to prevent exponential blowup.
+    // 4. Sum the sizes of all remaining disjoint intervals at the start: `sum(max - min + 1)`.
+
     let instructions: Vec<Operation> = input
         .lines()
+        .filter(|l| !l.trim().is_empty())
         .map(|l| l.parse::<Operation>().expect("Expected operation"))
         .collect();
     let target_value = 2026;
 
-    // State - instruction counter
-    //       - restriction: result >= value
-    //       - restriction: result <= value
+    let mut current_restrictions = vec![Restriction {
+        min_inc: target_value,
+        max_inc: target_value,
+    }];
 
-    let initial_state = State {
-        instruction_pointer: instructions.len(),
-        restriction: Restriction {
-            min_inc: target_value,
-            max_inc: target_value,
-        },
-    };
-
-    let mut state_to_visit = vec![initial_state];
-    let mut valid_inputs = Vec::new();
-
-    let mut min_state = u64::MAX;
-
-    while let Some(state) = state_to_visit.pop() {
-        if state.instruction_pointer < min_state as usize {
-            min_state = state.instruction_pointer as u64;
-            println!("Exploring {min_state}")
+    for op in instructions.iter().rev() {
+        let mut next_restrictions = Vec::new();
+        for r in &current_restrictions {
+            next_restrictions.extend(r.next_restrictions(op));
         }
-
-        if state.instruction_pointer == 0 {
-            valid_inputs.push(state.restriction);
-            continue;
-        }
-
-        let instruction = &instructions[state.instruction_pointer - 1];
-        state_to_visit.extend(state.next_state(instruction));
+        current_restrictions = merge_restrictions(next_restrictions);
     }
 
-    Some(get_restricted_inputs_count(&valid_inputs))
-}
-
-fn get_restricted_inputs_count(restrictions: &[Restriction]) -> u64 {
-    dbg!("Start merging...");
-    // restrictions may intersect, so just use Hashset
-    // to avoid even more math
-    let resulted_set: HashSet<i64> = restrictions
+    let total_count: i64 = current_restrictions
         .iter()
-        .flat_map(|r| r.get_possible_values())
-        .collect();
+        .map(|r| r.max_inc - r.min_inc + 1)
+        .sum();
 
-    resulted_set.len() as u64
+    Some(total_count as u64)
 }
 
-impl State {
-    fn next_state(&self, op: &Operation) -> Vec<State> {
-        let mut next_states = Vec::new();
+fn merge_restrictions(mut ranges: Vec<Restriction>) -> Vec<Restriction> {
+    if ranges.is_empty() {
+        return ranges;
+    }
+
+    ranges.sort_by_key(|r| r.min_inc);
+
+    let mut merged = vec![ranges[0]];
+    for curr in ranges.into_iter().skip(1) {
+        let last = merged.last_mut().unwrap();
+        // Glue intervals ([1..=5] and [6..=10])
+        if curr.min_inc <= last.max_inc + 1 {
+            last.max_inc = last.max_inc.max(curr.max_inc);
+        } else {
+            merged.push(curr);
+        }
+    }
+
+    merged
+}
+
+#[derive(Debug, Clone, Copy)]
+struct Restriction {
+    min_inc: i64,
+    max_inc: i64,
+}
+
+impl Restriction {
+    fn is_empty(&self) -> bool {
+        self.min_inc > self.max_inc
+    }
+
+    fn intersect(&self, other: Self) -> Self {
+        Self {
+            min_inc: self.min_inc.max(other.min_inc),
+            max_inc: self.max_inc.min(other.max_inc),
+        }
+    }
+
+    fn next_restrictions(&self, op: &Operation) -> Vec<Restriction> {
+        let mut next_restrictions = Vec::new();
 
         // Explore the "TRUE" branch for current instruction
         let mut true_branch_restrictions = match op.action {
@@ -79,15 +98,15 @@ impl State {
                 // acc[1] = acc[0] + value
                 // =>
                 // acc[0] = acc[1] - value
-                min_inc: self.restriction.min_inc.saturating_sub(c),
-                max_inc: self.restriction.max_inc.saturating_sub(c),
+                min_inc: self.min_inc.saturating_sub(c),
+                max_inc: self.max_inc.saturating_sub(c),
             },
             Action::MinusAcc(c) => Restriction {
                 // acc[1] = value - acc[0]
                 // =>
                 // acc[0] = value - acc[1]
-                min_inc: c.saturating_sub(self.restriction.max_inc),
-                max_inc: c.saturating_sub(self.restriction.min_inc),
+                min_inc: c.saturating_sub(self.max_inc),
+                max_inc: c.saturating_sub(self.min_inc),
             },
         };
 
@@ -111,10 +130,7 @@ impl State {
 
         if !true_branch_restrictions.is_empty() {
             // Restrictions not to strict - continue in the next state with them
-            next_states.push(State {
-                instruction_pointer: self.instruction_pointer - 1,
-                restriction: true_branch_restrictions,
-            });
+            next_restrictions.push(true_branch_restrictions);
         }
 
         // False branch - instruction condition DO NOT met
@@ -131,56 +147,13 @@ impl State {
                     max_inc: *val,
                 },
             };
-            let false_branch_restrictions = self.restriction.intersect(inv_cond_range);
+            let false_branch_restrictions = self.intersect(inv_cond_range);
             if !false_branch_restrictions.is_empty() {
-                next_states.push(State {
-                    instruction_pointer: self.instruction_pointer - 1,
-                    restriction: false_branch_restrictions,
-                });
+                next_restrictions.push(false_branch_restrictions);
             }
         }
 
-        next_states
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-struct State {
-    instruction_pointer: usize,
-    restriction: Restriction,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-struct Restriction {
-    min_inc: i64,
-    max_inc: i64,
-}
-
-impl Restriction {
-    fn no_restriction() -> Self {
-        Self {
-            min_inc: i64::MIN,
-            max_inc: i64::MAX,
-        }
-    }
-
-    fn is_better(&self, other: Self) -> bool {
-        self.min_inc <= other.min_inc && self.max_inc >= other.max_inc
-    }
-
-    fn is_empty(&self) -> bool {
-        self.min_inc > self.max_inc
-    }
-
-    fn intersect(&self, other: Self) -> Self {
-        Self {
-            min_inc: self.min_inc.max(other.min_inc),
-            max_inc: self.max_inc.min(other.max_inc),
-        }
-    }
-
-    fn get_possible_values(&self) -> Vec<i64> {
-        (self.min_inc..=self.max_inc).collect()
+        next_restrictions
     }
 }
 
