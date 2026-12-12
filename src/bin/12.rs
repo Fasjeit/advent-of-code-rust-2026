@@ -16,10 +16,12 @@ pub fn solve_for_expansions(input: &str, expansions: usize) -> Option<u64> {
     // https://www.reddit.com/r/adventofcode/s/saxDf7W4gc
     // "Hoped and prayed that only having to consider the center door would be good enough. It was!"
     // Collapse mundane rooms into from-to costs for each door
-    // Collapse each map recursively, the path goes thought central doors only, so safe to collapse
+    // Collapse each map recursively, the path goes through central doors only, so safe to collapse
     // only to one (central) door.
     // Run dijkstra on collapsed map after all recursion maps collapsed.
     // Expansion 0 is initial T expansion, so we need to expand 'expansions+1' times
+    // Store only one recursive map for each named room, updating it each recursion level
+    // based on recursion maps of all rooms from previous iteration.
 
     let rooms = parse_input(input);
 
