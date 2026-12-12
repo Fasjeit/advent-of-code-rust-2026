@@ -9,6 +9,7 @@
 9 - 5 (probably 4.5 but I've looked at others code for too long...)
 10 - 4.5 (A*, new algo) 
 11 - 4.5 (but probably 3.8)
+12 - 3.8
 
 
 1 - just code it
